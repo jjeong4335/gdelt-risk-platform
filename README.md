@@ -203,6 +203,17 @@ dashboard/
 rag/
   build_corpus.py, index.py, retrieve.py, generate.py, ui.py, qa_app.py
   eval/                      question generator, eval script, results
+dbt/                         daily batch transformations on BigQuery (see Daily batch below)
+  models/staging/            stg_gdelt__daily (incremental), stg_market__prices
+  models/intermediate/       int_daily_tension, int_spike_events
+  models/marts/              fct_event_ticker_returns, fct_event_sector_returns
+  seeds/sector_map.csv       copy of SECTOR_MAP (tests/test_sector_seed.py keeps it in sync)
+  tests/                     singular tests (missing days, trading-day matching, ...)
+orchestration/
+  dags/gdelt_daily.py        Airflow DAG
+  bq_io.py                   load/export/reconcile steps dbt can't do
+  Dockerfile, docker-compose.yml
+tests/                       pytest (pure helpers, seed sync, DAG structure)
 legacy/                      original Spark pipeline (reference only)
 MODEL_CARD.md
 ```
@@ -237,3 +248,63 @@ streamlit run dashboard/app.py        # run from the repo root (applies the ligh
 ```
 
 Optional environment variables: `GEO_QA_PROVIDER` (`gemini`/`anthropic`), `GEO_QA_MODEL`, `GEO_QA_TOP_K` (default 5), `GEO_QA_MIN_SIM` (refusal threshold, default 0.30), `GEO_QA_RETRIEVER` (`hybrid`/`dense`).
+
+---
+
+## Daily batch: Airflow + dbt
+
+The steps above are run by hand. `orchestration/dags/gdelt_daily.py` runs them every day at 03:00 UTC, with the transformations moved into dbt models on BigQuery:
+
+```
+dbt_deps → gdelt_staging → tension_index → spike_events ─┐
+latest_only → download_prices → load_prices ─────────────┴→ event_returns → reconcile
+  → export_for_app → event_news → name_events → rag_corpus → rag_index
+```
+
+| Layer | Model | What it is |
+|---|---|---|
+| staging | `stg_gdelt__daily` | Step 1's query, **incremental**: each run builds one UTC day from two GDELT partitions and replaces only that day's partition (`insert_overwrite`), so re-running or backfilling a day is idempotent |
+| staging | `stg_market__prices` | yfinance closes, loaded by `bq_io load-prices` |
+| intermediate | `int_daily_tension` | index, yearly z-score, spike flag (SQL port of `build_index`) |
+| intermediate | `int_spike_events` | spike days grouped into events, gaps-and-islands (port of `group_events`) |
+| marts | `fct_event_ticker_returns` | every stock vs the first trading day on/after each peak, ±30 days (port of `build_reactions`) |
+| marts | `fct_event_sector_returns` | sector-group averages and excess over the average S&P 500 stock |
+
+**Tests.** Every dbt task runs `dbt build`, so each model's tests run right after it and a failure stops everything downstream: 42 schema tests (unique, not_null, accepted ranges/values, relationships, unique combinations) and 5 singular tests, two of them warnings:
+
+- `assert_base_date_is_first_trading_day`: no trading day between a peak and its base day, and every base-day return is 0 (the weekend-spike bug from the original pipeline can't come back)
+- `assert_every_spike_day_in_an_event`: grouping neither loses nor double-counts spike days
+- `assert_no_missing_days`: no UTC day missing in the last 60 days (older history has a few GDELT outage days that no re-run brings back)
+- `assert_last_day_complete` (warn), `assert_events_have_market_data` (warn)
+
+**Same numbers as before.** The `reconcile` task re-runs the original pandas functions (`build_index`, `group_events`, `build_reactions`) on the same inputs and fails the run if the index, z-scores, spike days, events or returns differ. Results go to `reconcile.json` in the data folder.
+
+**Retries and backfill.** Every task retries twice with exponential backoff (price download: 3 times, 10 minutes apart). `max_active_runs=1` because dbt's incremental temp tables are per model. Runs created by a backfill or catch-up only rebuild their day (the `latest_only` gate stops them before prices and the app files); the newest run rebuilds everything downstream. `event_news` skips its BigQuery query when the set of events hasn't changed.
+
+**Cost guards.** `maximum_bytes_billed` on every dbt query (`DBT_MAX_BYTES_BILLED`, default 50 GB) and on `bq_io` queries (`BQ_MAX_BYTES_BILLED`, default 100 GB; `event-news` prints a dry-run estimate first). A daily run reads two GDELT partitions. The first build copies the existing `gdelt_daily.csv` instead of re-scanning 10 years.
+
+### Run it
+
+```bash
+gcloud auth application-default login
+cd orchestration && cp .env.example .env      # set GCP_PROJECT
+docker compose up --build -d                  # Airflow UI: http://localhost:8080
+
+# one-off bootstrap from the CSV you already have (no 10-year GDELT scan)
+docker compose exec airflow python -m orchestration.bq_io load-daily-csv
+docker compose exec airflow python -m data_collection.download_prices --out-dir /opt/airflow/data
+docker compose exec airflow python -m orchestration.bq_io load-prices
+docker compose exec -w /opt/airflow/repo/dbt airflow bash -c \
+  '$DBT_BIN deps --profiles-dir . && $DBT_BIN build --full-refresh --profiles-dir . --vars "{bootstrap_from_csv: true}"'
+```
+
+Then unpause `gdelt_daily` in the UI: it catches up from 2026-11-17 one day at a time and the newest run rebuilds the app files. To refill specific days later:
+
+```bash
+docker compose exec airflow airflow backfill create --dag-id gdelt_daily --from-date 2026-11-20 --to-date 2026-11-25
+```
+
+Lineage graph: `docker compose exec -w /opt/airflow/repo/dbt airflow bash -c '$DBT_BIN docs generate --profiles-dir . && $DBT_BIN docs serve --profiles-dir . --host 0.0.0.0 --port 8081'` → http://localhost:8081.
+
+The manual steps in [How to run](#how-to-run) still work; the DAG writes the same files to the same folder.
+

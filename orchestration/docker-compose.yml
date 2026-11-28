@@ -1,0 +1,61 @@
+# Local Airflow for the daily GDELT batch.
+#   cd orchestration
+#   cp .env.example .env        # set GCP_PROJECT (and AIRFLOW_UID on Linux)
+#   docker compose up --build   # UI at http://localhost:8080
+#
+# Credentials: run `gcloud auth application-default login` on the host first;
+# the container reads them from ~/.config/gcloud (read-only).
+
+x-airflow-env: &airflow-env
+  AIRFLOW__CORE__EXECUTOR: LocalExecutor
+  AIRFLOW__DATABASE__SQL_ALCHEMY_CONN: postgresql+psycopg2://airflow:airflow@postgres/airflow
+  AIRFLOW__CORE__LOAD_EXAMPLES: "False"
+  AIRFLOW__CORE__DAGS_FOLDER: /opt/airflow/repo/orchestration/dags
+  AIRFLOW__CORE__DAGS_ARE_PAUSED_AT_CREATION: "True"
+  # local only: no login screen
+  AIRFLOW__CORE__SIMPLE_AUTH_MANAGER_ALL_ADMINS: "True"
+  GCP_PROJECT: ${GCP_PROJECT:?set GCP_PROJECT in orchestration/.env}
+  GOOGLE_CLOUD_PROJECT: ${GCP_PROJECT}
+  GOOGLE_APPLICATION_CREDENTIALS: /opt/airflow/gcloud/application_default_credentials.json
+  DBT_MAX_BYTES_BILLED: ${DBT_MAX_BYTES_BILLED:-50000000000}
+  BQ_MAX_BYTES_BILLED: ${BQ_MAX_BYTES_BILLED:-100000000000}
+  GEO_REPO_DIR: /opt/airflow/repo
+  GEO_DATA_DIR: /opt/airflow/data
+  PYTHONPATH: /opt/airflow/repo
+  # the RAG embedding model is cached here between runs
+  HF_HOME: /opt/airflow/data/_hf_cache
+
+services:
+  postgres:
+    image: postgres:16
+    environment:
+      POSTGRES_USER: airflow
+      POSTGRES_PASSWORD: airflow
+      POSTGRES_DB: airflow
+    volumes:
+      - airflow-db:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "airflow"]
+      interval: 5s
+      retries: 10
+
+  airflow:
+    build:
+      context: ..
+      dockerfile: orchestration/Dockerfile
+    command: standalone
+    user: "${AIRFLOW_UID:-50000}:0"
+    environment: *airflow-env
+    ports:
+      - "8080:8080"   # Airflow UI
+      - "8081:8081"   # dbt docs serve --port 8081
+    volumes:
+      - ..:/opt/airflow/repo
+      - ${GEO_DATA_DIR_HOST:-${HOME}/dashboard_data_rebuilt}:/opt/airflow/data
+      - ${HOME}/.config/gcloud:/opt/airflow/gcloud:ro
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+volumes:
+  airflow-db:

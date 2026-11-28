@@ -1,0 +1,57 @@
+version: 2
+
+models:
+  - name: fct_event_ticker_returns
+    description: Return of each stock vs the base-day close, for every trading day within +-30 days of each event.
+    data_tests:
+      - dbt_utils.unique_combination_of_columns:
+          arguments:
+            combination_of_columns: [event_date, ticker, price_date]
+    columns:
+      - name: event_date
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('int_spike_events')
+                field: date
+      - name: base_date
+        description: First trading day on or after the event's peak.
+        data_tests:
+          - not_null
+          - dbt_utils.expression_is_true:
+              arguments:
+                expression: ">= event_date"
+      - name: days_from_spike
+        data_tests:
+          - dbt_utils.accepted_range:
+              arguments:
+                min_value: "-{{ var('price_window_days') }}"
+                max_value: "{{ var('price_window_days') }}"
+      - name: return_pct
+        data_tests: [not_null]
+
+  - name: fct_event_sector_returns
+    description: >
+      Average return per sector group around each event, and the excess over
+      the average S&P 500 stock. Correlation, not causation: it includes all
+      other market news in the window.
+    data_tests:
+      - dbt_utils.unique_combination_of_columns:
+          arguments:
+            combination_of_columns: [event_date, sector, days_from_spike]
+    columns:
+      - name: sector
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('sector_map')
+                field: sector
+      - name: n_tickers
+        data_tests:
+          - dbt_utils.accepted_range:
+              arguments:
+                min_value: 1
+      - name: excess_return_pct
+        data_tests: [not_null]

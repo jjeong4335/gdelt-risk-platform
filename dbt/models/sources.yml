@@ -1,0 +1,29 @@
+version: 2
+
+sources:
+  - name: gdelt
+    description: GDELT 2.0 public tables (read-only, billed to your project).
+    database: gdelt-bq
+    schema: gdeltv2
+    tables:
+      - name: gkg_partitioned
+        description: >
+          Global Knowledge Graph, partitioned by ingestion day (_PARTITIONTIME).
+          Always filter on _PARTITIONTIME with constants so BigQuery prunes partitions.
+
+  - name: geo_raw
+    description: Tables loaded by orchestration/bq_io.py (not by dbt).
+    database: "{{ env_var('GCP_PROJECT') }}"
+    schema: "{{ env_var('GEO_RAW_DATASET', 'geo_raw') }}"
+    tables:
+      - name: sp500_prices
+        description: Adjusted daily closes from yfinance, long format (date, ticker, close).
+        columns:
+          - name: date
+          - name: ticker
+          - name: close
+      - name: gdelt_daily_csv
+        description: >
+          One-off copy of the existing gdelt_daily.csv (output of
+          data_collection/bigquery_daily_index.sql), used only to bootstrap
+          stg_gdelt__daily without re-scanning 10 years of GDELT.

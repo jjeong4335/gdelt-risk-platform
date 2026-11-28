@@ -1,0 +1,69 @@
+version: 2
+
+models:
+  - name: stg_gdelt__daily
+    description: >
+      Daily inputs for the Geo-Tension Index: articles with a geopolitical
+      theme that mention a non-US country and have a valid tone (0..50).
+    columns:
+      - name: date
+        description: UTC publication day (partition column).
+        data_tests:
+          - unique
+          - not_null
+      - name: total_events
+        description: Number of matching articles that day.
+        data_tests:
+          - not_null
+          - dbt_utils.accepted_range:
+              arguments:
+                min_value: 1
+      - name: avg_negative_tone
+        description: Mean of the 3rd V2Tone value (negative tone).
+        data_tests:
+          - not_null
+          - dbt_utils.accepted_range:
+              arguments:
+                min_value: 0
+                max_value: 50
+      - name: dominant_category
+        description: Most common category that day (ties broken alphabetically).
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: [CONFLICT, ECONOMIC_PRESSURE, POLITICAL_INSTABILITY, DIPLOMATIC_TENSION,
+                         DEESCALATION, INTELLIGENCE_CYBER, SPECIAL]
+      - name: loaded_from
+        description: "'gdelt' (built from GKG) or 'csv_bootstrap' (copied from gdelt_daily.csv)."
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: [gdelt, csv_bootstrap]
+
+  - name: stg_market__prices
+    description: Adjusted daily closes for today's S&P 500 members (survivorship bias, see README).
+    data_tests:
+      - dbt_utils.unique_combination_of_columns:
+          arguments:
+            combination_of_columns: [date, ticker]
+    columns:
+      - name: date
+        data_tests: [not_null]
+      - name: ticker
+        data_tests: [not_null]
+      - name: close
+        data_tests: [not_null]
+
+seeds:
+  - name: sector_map
+    description: Sector groups used by the dashboard and Q&A (copy of dashboard/constants.py SECTOR_MAP; tests/test_sector_seed.py keeps them in sync).
+    columns:
+      - name: ticker
+        data_tests: [unique, not_null]
+      - name: sector
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: [Defense, Energy, Gold/Safe Haven, Tech, Semiconductors, Airlines]

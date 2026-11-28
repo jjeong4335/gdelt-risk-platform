@@ -1,0 +1,18 @@
+# Uses Application Default Credentials (gcloud auth application-default login).
+# Nothing secret lives here; the project id comes from the environment.
+gdelt_risk:
+  target: dev
+  outputs:
+    dev:
+      type: bigquery
+      method: oauth
+      project: "{{ env_var('GCP_PROJECT') }}"
+      dataset: "{{ env_var('DBT_DATASET', 'geo') }}"
+      location: US            # the GDELT public dataset lives in US
+      threads: 4
+      priority: interactive
+      job_retries: 1
+      # Hard cap per query. A daily incremental run reads two GDELT partitions;
+      # a --full-refresh without bootstrap_from_csv reads 10 years and will hit
+      # this cap on purpose. Raise it only after checking a dry run.
+      maximum_bytes_billed: "{{ env_var('DBT_MAX_BYTES_BILLED', '50000000000') | as_number }}"
