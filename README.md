@@ -8,6 +8,16 @@ No prediction, no hand-labelled events: every spike date, event name and number 
 
 **Origin.** Started as an NYU Big Data team project (Spring 2026: David Hong, Jonghyun Jeong, Tinos Vafias) on the NYU Dataproc cluster. After cluster access ended, Jonghyun rebuilt the pipeline on BigQuery + pandas, fixed several problems in the original method (see [What changed from the original](#what-changed-from-the-original)), and added the Q&A. The original Spark code is kept in [`legacy/`](legacy/).
 
+**At a glance**
+
+| | |
+|---|---|
+| **What** | Daily Geo-Tension Index from 10 years of GDELT news, automatic spike detection and naming, S&P 500 sector reactions, and a cited RAG Q&A that refuses when the data has no answer |
+| **Stack** | BigQuery (GDELT public tables), Python / pandas, PySpark (original pipeline), dbt + Airflow (daily batch), sentence-transformers + FAISS + BM25 (RAG), Gemini / Claude, Streamlit |
+| **Results** | 45 spike days → 27 events over 3,956 days, none labelled by hand · defense stocks beat the market by +2.15% over 5 trading days after war/conflict events (p < 0.05) · RAG: retrieval hit@5 24/24, answer accuracy 24/24, refusal accuracy 5/5 on generated questions |
+| **Status** | Airflow + dbt daily batch: code and 47 data tests are in place; the first full run on BigQuery is still pending |
+
+
 ---
 
 ## Architecture
