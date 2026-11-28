@@ -1,0 +1,3 @@
+# Extra packages for the Airflow image (the pipeline's own are in ../requirements.txt)
+google-cloud-bigquery
+db-dtypes        # BigQuery DATE/TIME columns in pandas

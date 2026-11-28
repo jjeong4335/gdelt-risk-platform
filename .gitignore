@@ -8,3 +8,10 @@ rag/artifacts/
 
 __pycache__/
 rag/eval/.answer_cache.json
+
+# dbt / Airflow
+dbt/target/
+dbt/dbt_packages/
+dbt/logs/
+orchestration/.env
+logs/

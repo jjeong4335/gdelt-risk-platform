@@ -1,0 +1,49 @@
+sector,ticker
+Defense,LMT
+Defense,RTX
+Defense,NOC
+Defense,GD
+Defense,HII
+Defense,BA
+Defense,TDG
+Defense,LHX
+Energy,XOM
+Energy,CVX
+Energy,COP
+Energy,OXY
+Energy,SLB
+Energy,EOG
+Energy,PSX
+Energy,VLO
+Energy,MPC
+Gold/Safe Haven,NEM
+Gold/Safe Haven,FCX
+Gold/Safe Haven,KO
+Gold/Safe Haven,PG
+Gold/Safe Haven,JNJ
+Gold/Safe Haven,CL
+Gold/Safe Haven,GIS
+Tech,AAPL
+Tech,MSFT
+Tech,GOOGL
+Tech,GOOG
+Tech,META
+Tech,AMZN
+Tech,NVDA
+Tech,ORCL
+Tech,CRM
+Semiconductors,AMD
+Semiconductors,INTC
+Semiconductors,QCOM
+Semiconductors,NXPI
+Semiconductors,AMAT
+Semiconductors,LRCX
+Semiconductors,MCHP
+Semiconductors,TXN
+Airlines,AAL
+Airlines,UAL
+Airlines,DAL
+Airlines,LUV
+Airlines,NCLH
+Airlines,RCL
+Airlines,CCL

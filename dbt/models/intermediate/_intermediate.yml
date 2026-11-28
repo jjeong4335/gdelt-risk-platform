@@ -1,0 +1,46 @@
+version: 2
+
+models:
+  - name: int_daily_tension
+    description: Daily Geo-Tension Index, yearly z-score and spike flag (port of build_history.build_index).
+    columns:
+      - name: date
+        data_tests: [unique, not_null]
+      - name: geo_tension_raw
+        data_tests: [not_null]
+      - name: geo_tension_index
+        description: 0..10, for display only.
+        data_tests:
+          - not_null
+          - dbt_utils.accepted_range:
+              arguments:
+                min_value: 0
+                max_value: 10
+      - name: is_spike
+        data_tests: [not_null]
+
+  - name: int_spike_events
+    description: Detected events, one row per group of nearby spike days, dated by the peak day.
+    data_tests:
+      - dbt_utils.expression_is_true:
+          arguments:
+            expression: "start_date <= date and date <= end_date"
+      - dbt_utils.expression_is_true:
+          arguments:
+            expression: "date_diff(end_date, start_date, day) + 1 >= spike_days"
+    columns:
+      - name: date
+        description: Peak day of the event.
+        data_tests: [unique, not_null]
+      - name: z_score
+        data_tests:
+          - not_null
+          - dbt_utils.accepted_range:
+              arguments:
+                min_value: "{{ var('spike_z') }}"
+                inclusive: false
+      - name: spike_days
+        data_tests:
+          - dbt_utils.accepted_range:
+              arguments:
+                min_value: 1

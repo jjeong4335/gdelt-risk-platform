@@ -1,0 +1,40 @@
+name: gdelt_risk
+version: "1.0.0"
+config-version: 2
+profile: gdelt_risk
+
+model-paths: ["models"]
+seed-paths: ["seeds"]
+test-paths: ["tests"]
+macro-paths: ["macros"]
+target-path: target
+clean-targets: [target, dbt_packages]
+
+vars:
+  # Same constants as data_collection/build_history.py and common.py.
+  first_day: "2016-01-01"
+  spike_z: 3              # spike day: raw score > yearly mean + 3 sd
+  group_gap_days: 3       # spike days at most this far apart form one event
+  price_window_days: 30   # calendar days before/after the news peak
+  # Set to true (with --full-refresh) to load staging from the existing
+  # gdelt_daily.csv in geo_raw instead of re-scanning 10 years of GDELT.
+  bootstrap_from_csv: false
+
+models:
+  gdelt_risk:
+    staging:
+      +schema: staging
+    intermediate:
+      +schema: intermediate
+      +materialized: table
+    marts:
+      +schema: marts
+      +materialized: table
+
+seeds:
+  gdelt_risk:
+    +schema: staging
+    sector_map:
+      +column_types:
+        sector: string
+        ticker: string

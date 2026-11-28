@@ -83,13 +83,17 @@ def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--out-dir", type=Path, default=Path("~/dashboard_data_rebuilt"))
     ap.add_argument("--start", default="2015-11-01", help="a little before 2016 for the -30 day window")
+    ap.add_argument("--cache-dir", type=Path, default=None,
+                    help="where finished batches are cached (default: <out-dir>/_price_cache). "
+                         "A scheduled run passes a new folder per day so it gets fresh prices.")
     args = ap.parse_args()
     out = args.out_dir.expanduser()
     out.mkdir(parents=True, exist_ok=True)
 
     tickers = sp500_tickers()
     end = (date.today() + timedelta(days=1)).isoformat()
-    prices = download(tickers, args.start, end, out / "_price_cache")
+    cache_dir = args.cache_dir.expanduser() if args.cache_dir else out / "_price_cache"
+    prices = download(tickers, args.start, end, cache_dir)
     empty = [t for t in prices.columns if prices[t].isna().all()]
     prices = prices.drop(columns=empty)
     prices.to_parquet(out / "sp500_prices.parquet")
