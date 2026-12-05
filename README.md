@@ -305,7 +305,7 @@ docker compose exec airflow python -m orchestration.bq_io load-daily-csv
 docker compose exec airflow python -m data_collection.download_prices --out-dir /opt/airflow/data
 docker compose exec airflow python -m orchestration.bq_io load-prices
 docker compose exec -w /opt/airflow/repo/dbt airflow bash -c \
-  '$DBT_BIN deps --profiles-dir . && $DBT_BIN build --full-refresh --profiles-dir . --vars "{bootstrap_from_csv: true}"'
+  '$DBT_BIN deps --profiles-dir . && $DBT_BIN build --full-refresh --profiles-dir . --vars "{bootstrap_from_csv: true}"; rc=$?; mkdir -p /opt/airflow/data/run_logs/bootstrap && cp target/run_results.json /opt/airflow/data/run_logs/bootstrap/full_build.json; exit $rc'
 ```
 
 Then unpause `gdelt_daily` in the UI: it catches up from 2026-11-17 one day at a time and the newest run rebuilds the app files. To refill specific days later:
@@ -315,6 +315,14 @@ docker compose exec airflow airflow backfill create --dag-id gdelt_daily --from-
 ```
 
 Lineage graph: `docker compose exec -w /opt/airflow/repo/dbt airflow bash -c '$DBT_BIN docs generate --profiles-dir . && $DBT_BIN docs serve --profiles-dir . --host 0.0.0.0 --port 8081'` → http://localhost:8081.
+
+After the runs, write the run log (Airflow task states and durations, retries, dbt tests passed/warned/failed, BigQuery bytes billed, reconciliation) to [`docs/run_log.md`](docs/run_log.md):
+
+```bash
+docker compose exec airflow python -m orchestration.run_report
+```
+
+Each dbt task keeps its `run_results.json` under `run_logs/` in the data folder, so the report covers every run, not only the last one.
 
 The manual steps in [How to run](#how-to-run) still work; the DAG writes the same files to the same folder.
 

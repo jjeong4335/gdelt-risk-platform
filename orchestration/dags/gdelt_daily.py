@@ -44,8 +44,12 @@ DAY = "{{ data_interval_start | ds }}"
 
 def dbt_build(select: str) -> str:
     dbt_vars = '{"start_date": "' + DAY + '", "end_date": "' + DAY + '"}'
+    # keep each task's run_results.json (models, tests, bytes billed, timing) for
+    # orchestration/run_report.py; the task still fails if dbt fails
+    keep = f"{DATA}/run_logs/{{{{ ts_nodash }}}}"
     return (f"cd {REPO}/dbt && {DBT_BIN} build --select {select} "
-            f"--profiles-dir . --vars '{dbt_vars}'")
+            f"--profiles-dir . --vars '{dbt_vars}'; rc=$?; "
+            f"mkdir -p {keep} && cp target/run_results.json {keep}/{select}.json; exit $rc")
 
 
 def repo_cmd(args: str) -> str:
