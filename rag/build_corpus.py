@@ -270,14 +270,15 @@ def analysis_documents(a) -> list:
        f"Worst average return at Day +30: {fmt(s['day30']['worst'][:5])}.")
 
     v = a["volatile"]
-    similar = ("somewhat similar" if v["mean_jaccard"] >= 2 * v["random_jaccard"] else "mostly different")
-    mk("volatile", "Were the biggest movers similar across events",
-       f"Were the most volatile stocks similar across geopolitical events? The {v['movers_per_event']} stocks "
-       f"with the largest Day +5 moves (up or down) were {similar} from event to event: two events shared "
-       f"{v['mean_jaccard']:.1%} of their biggest movers on average (Jaccard overlap), versus "
-       f"{v['random_jaccard']:.1%} for two random sets of {v['movers_per_event']} out of {v['stocks']} stocks. "
-       "Stocks that were among the biggest movers most often: "
-       + "; ".join(f"{r['ticker']} in {r['events']} of {v['events']} events" for r in v["most_repeated"][:10]) + ".")
+    if v["mean_jaccard"] is not None:  # None until two events have Day +5 prices
+        similar = ("somewhat similar" if v["mean_jaccard"] >= 2 * v["random_jaccard"] else "mostly different")
+        mk("volatile", "Were the biggest movers similar across events",
+           f"Were the most volatile stocks similar across geopolitical events? The {v['movers_per_event']} stocks "
+           f"with the largest Day +5 moves (up or down) were {similar} from event to event: two events shared "
+           f"{v['mean_jaccard']:.1%} of their biggest movers on average (Jaccard overlap), versus "
+           f"{v['random_jaccard']:.1%} for two random sets of {v['movers_per_event']} out of {v['stocks']} stocks. "
+           "Stocks that were among the biggest movers most often: "
+           + "; ".join(f"{r['ticker']} in {r['events']} of {v['events']} events" for r in v["most_repeated"][:10]) + ".")
 
     if "sectors" in a:
         sx = a["sectors"]
