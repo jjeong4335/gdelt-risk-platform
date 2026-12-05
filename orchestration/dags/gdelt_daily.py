@@ -48,7 +48,7 @@ def dbt_build(select: str) -> str:
     # orchestration/run_report.py; the task still fails if dbt fails
     keep = f"{DATA}/run_logs/{{{{ ts_nodash }}}}"
     return (f"cd {REPO}/dbt && {DBT_BIN} build --select {select} "
-            f"--profiles-dir . --vars '{dbt_vars}'; rc=$?; "
+            f"--indirect-selection cautious --profiles-dir . --vars '{dbt_vars}'; rc=$?; "
             f"mkdir -p {keep} && cp target/run_results.json {keep}/{select}.json; exit $rc")
 
 
