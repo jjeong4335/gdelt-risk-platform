@@ -15,7 +15,7 @@ No prediction, no hand-labelled events: every spike date, event name and number 
 | **What** | Daily Geo-Tension Index from 10 years of GDELT news, automatic spike detection and naming, S&P 500 sector reactions, and a cited RAG Q&A that refuses when the data has no answer |
 | **Stack** | BigQuery (GDELT public tables), Python / pandas, PySpark (original pipeline), dbt + Airflow (daily batch), sentence-transformers + FAISS + BM25 (RAG), Gemini / Claude, Streamlit |
 | **Results** | 45 spike days → 27 events over 3,956 days, none labelled by hand · defense stocks beat the market by +2.15% over 5 trading days after war/conflict events (p < 0.05) · RAG: retrieval hit@5 24/24, answer accuracy 24/24, refusal accuracy 5/5 on generated questions |
-| **Status** | Airflow + dbt daily batch: code and 47 data tests are in place; the first full run on BigQuery is still pending |
+| **Status** | Airflow + dbt daily batch ran on BigQuery for 18 days (2026-11-17 → 12-04): 18/18 DAG runs succeeded, 540/542 dbt tests passed (2 warnings, 0 failures), 5.3 GB billed, dbt matched the pandas pipeline on 8/8 checks. Full log: [docs/run_log.md](docs/run_log.md) |
 
 
 ---
